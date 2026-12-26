@@ -46,11 +46,6 @@ class Window {
   void renderFrame();
   void releaseRenderer();
   void writeMpvConf();
-#ifdef _WIN32
-  void installNativeWindowHooks();
-  static LRESULT CALLBACK nativeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
-#endif
-
   void execute(const std::string& command);
   void toggleOscControls();
   void openFiles(bool append = false);
@@ -105,10 +100,10 @@ class Window {
   bool paused = false;
   float nativeScaleFactor = 1.0F;
   bool audioEqEnabled = false;
+  slint::Timer renderTimer;
   std::array<int, 10> audioEqBands{};
 #ifdef _WIN32
   HWND nativeWindow = nullptr;
-  WNDPROC originalWindowProc = nullptr;
 #endif
 
   const NFD::Filters mediaFilters = {

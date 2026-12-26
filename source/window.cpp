@@ -134,15 +134,7 @@ Window::Window(Config* config) : config(config), mpv(std::make_unique<Mpv>()), a
 
 Window::~Window() {
   shuttingDown = true;
-#ifdef _WIN32
-  if (nativeWindow != nullptr && originalWindowProc != nullptr && IsWindow(nativeWindow)) {
-    SetWindowLongPtrW(nativeWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(originalWindowProc));
-    RemovePropW(nativeWindow, L"ImPlay.Window");
-    DragAcceptFiles(nativeWindow, FALSE);
-    nativeWindow = nullptr;
-    originalWindowProc = nullptr;
-  }
-#endif
+  renderTimer.stop();
   if (mpvInitialized) mpv->commandSync(config->Data.Mpv.WatchLater ? "quit-watch-later" : "quit");
 }
 
@@ -217,7 +209,7 @@ void Window::configureMpv() {
   mpv->option("screenshot-directory", "~~desktop/");
   mpv->option("vo", "libmpv");
   mpv->option("gpu-api", "opengl");
-  mpv->option("hwdec", "auto-safe");
+  mpv->option("hwdec", "no");
   mpv->option("video-timing-offset", "0");
 
   if (!config->Data.Mpv.UseConfig) {
@@ -242,18 +234,27 @@ void Window::initMpv() {
   renderer = std::make_unique<VideoRenderer>(*mpv, reinterpret_cast<GLAddrLoadFunc>(loadGlSymbol));
   mpv->init();
   // mpv needs its render context before the first file is loaded.
+  // Match CedarApple: on_render_update posts to the UI loop, checks
+  // mpv_render_context_update & MPV_RENDER_UPDATE_FRAME, and requests a redraw.
+  // A 16ms timer also polls wantRender() as a fallback.
   renderer->start([this] {
-    if (renderWakePending.exchange(true)) return;
     postToUi([this] {
-      if (shuttingDown) return;
-      applyPendingTime();
-      app->window().request_redraw();
+      if (shuttingDown || !mpvInitialized) return;
+      if (mpv->wantRender()) {
+        applyPendingTime();
+        app->window().request_redraw();
+      }
     });
   });
+  renderTimer.start(slint::TimerMode::Repeated, std::chrono::milliseconds(16), [this] {
+    if (shuttingDown || !mpvInitialized) return;
+    mpv->waitEvent();
+    if (mpv->wantRender()) {
+      applyPendingTime();
+      app->window().request_redraw();
+    }
+  });
   mpvInitialized = true;
-#ifdef _WIN32
-  installNativeWindowHooks();
-#endif
   mpv->volume = config->Data.Mpv.Volume;
   mpv->property<int64_t, MPV_FORMAT_INT64>("volume", config->Data.Mpv.Volume);
   initObservers();
@@ -567,12 +568,7 @@ void Window::initCallbacks() {
   });
   app->on_win_close([this] { app->hide(); });
 #ifdef _WIN32
-  app->on_start_window_drag([this] {
-    if (HWND window = nativeWindow != nullptr ? nativeWindow : GetActiveWindow(); window != nullptr) {
-      ReleaseCapture();
-      SendMessageW(window, WM_NCLBUTTONDOWN, HTCAPTION, 0);
-    }
-  });
+  app->on_start_window_drag([] {});
   app->on_set_always_on_top([this](bool enabled) {
     if (HWND window = nativeWindow != nullptr ? nativeWindow : GetActiveWindow(); window != nullptr)
       SetWindowPos(window, enabled ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
@@ -800,103 +796,6 @@ void Window::renderFrame() {
 void Window::releaseRenderer() {
   if (renderer) renderer->release();
 }
-
-#ifdef _WIN32
-void Window::installNativeWindowHooks() {
-  if (nativeWindow != nullptr) return;
-  const DWORD processId = GetCurrentProcessId();
-  auto belongsToThisProcess = [processId](HWND window) {
-    DWORD windowProcessId = 0;
-    GetWindowThreadProcessId(window, &windowProcessId);
-    return windowProcessId == processId;
-  };
-
-  nativeWindow = GetActiveWindow();
-  if (nativeWindow != nullptr && !belongsToThisProcess(nativeWindow)) nativeWindow = nullptr;
-  if (nativeWindow == nullptr) {
-    auto foreground = GetForegroundWindow();
-    if (foreground != nullptr && belongsToThisProcess(foreground)) nativeWindow = foreground;
-  }
-  if (nativeWindow == nullptr) {
-    EnumWindows(
-        [](HWND window, LPARAM output) {
-          DWORD windowProcessId = 0;
-          GetWindowThreadProcessId(window, &windowProcessId);
-          if (windowProcessId == GetCurrentProcessId() && IsWindowVisible(window) &&
-              GetWindow(window, GW_OWNER) == nullptr) {
-            *reinterpret_cast<HWND*>(output) = window;
-            return FALSE;
-          }
-          return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&nativeWindow));
-  }
-  if (nativeWindow == nullptr) return;
-
-  SetPropW(nativeWindow, L"ImPlay.Window", this);
-  DragAcceptFiles(nativeWindow, TRUE);
-  originalWindowProc = reinterpret_cast<WNDPROC>(
-      SetWindowLongPtrW(nativeWindow, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&Window::nativeWindowProc)));
-  if (originalWindowProc == nullptr) {
-    DragAcceptFiles(nativeWindow, FALSE);
-    RemovePropW(nativeWindow, L"ImPlay.Window");
-    nativeWindow = nullptr;
-  }
-}
-
-LRESULT CALLBACK Window::nativeWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
-  auto* self = static_cast<Window*>(GetPropW(hwnd, L"ImPlay.Window"));
-  if (self == nullptr || self->originalWindowProc == nullptr)
-    return DefWindowProcW(hwnd, message, wParam, lParam);
-
-  if (message == WM_DROPFILES) {
-    const auto drop = reinterpret_cast<HDROP>(wParam);
-    const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
-    std::vector<std::filesystem::path> paths;
-    paths.reserve(count);
-    for (UINT index = 0; index < count; ++index) {
-      const UINT length = DragQueryFileW(drop, index, nullptr, 0);
-      std::wstring path(length + 1, L'\0');
-      DragQueryFileW(drop, index, path.data(), length + 1);
-      path.resize(length);
-      paths.emplace_back(std::move(path));
-    }
-    DragFinish(drop);
-    if (!paths.empty()) self->load(paths, false);
-    return 0;
-  }
-
-  // Never call back into Slint/winit from a Win32 window procedure. Those APIs
-  // can re-enter the event loop and make Windows create a hung-window ghost.
-  if (message == WM_NCHITTEST && !self->windowFullscreen && !IsZoomed(hwnd)) {
-    POINT cursor { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-    RECT bounds {};
-    GetWindowRect(hwnd, &bounds);
-    const int border = std::max(6, GetSystemMetricsForDpi(SM_CXSIZEFRAME, GetDpiForWindow(hwnd)));
-    const bool left = cursor.x >= bounds.left && cursor.x < bounds.left + border;
-    const bool right = cursor.x <= bounds.right && cursor.x > bounds.right - border;
-    const bool top = cursor.y >= bounds.top && cursor.y < bounds.top + border;
-    const bool bottom = cursor.y <= bounds.bottom && cursor.y > bounds.bottom - border;
-    if (top && left) return HTTOPLEFT;
-    if (top && right) return HTTOPRIGHT;
-    if (bottom && left) return HTBOTTOMLEFT;
-    if (bottom && right) return HTBOTTOMRIGHT;
-    if (left) return HTLEFT;
-    if (right) return HTRIGHT;
-    if (top) return HTTOP;
-    if (bottom) return HTBOTTOM;
-  }
-
-  if (message == WM_NCDESTROY) {
-    RemovePropW(hwnd, L"ImPlay.Window");
-    const auto original = self->originalWindowProc;
-    self->nativeWindow = nullptr;
-    self->originalWindowProc = nullptr;
-    return CallWindowProcW(original, hwnd, message, wParam, lParam);
-  }
-  return CallWindowProcW(self->originalWindowProc, hwnd, message, wParam, lParam);
-}
-#endif
 
 void Window::toggleOscControls() {
   if (!mpvInitialized) return;
@@ -1179,7 +1078,7 @@ void Window::writeMpvConf() {
 
   const auto bundled = romfs::get("mpv/mpv.conf").span<char>();
   const std::string templateText(bundled.data(), bundled.size());
-  const std::string defaults = templateText + "\ndeband=no\nhwdec=auto-safe\n";
+  const std::string defaults = templateText + "\ndeband=no\nhwdec=no\n";
   bool writeDefaults = !std::filesystem::exists(mpvConf);
   if (!writeDefaults) {
     std::ifstream file(mpvConf, std::ios::binary);
@@ -1187,6 +1086,7 @@ void Window::writeMpvConf() {
     // Only migrate untouched files generated by ImPlay. A custom configuration
     // can still deliberately select high-quality scaling or any other profile.
     for (const auto suffix : {
+             "\ndeband=no\nhwdec=auto-safe\n",
              "\nprofile=gpu-hq\ndeband=no\nhwdec=auto-safe\n",
              "\n# use opengl-hq video output for high-quality video rendering.\n"
              "profile=gpu-hq\ndeband=no\n\n"

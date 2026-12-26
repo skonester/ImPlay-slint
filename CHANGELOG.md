@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.5 (upcoming)
+
+- Aligned Slint + libmpv rendering and windowing with CedarApple:
+  - Removed `no-frame: true`, the Win32 `GWLP_WNDPROC` subclass, custom
+    `WM_NCHITTEST`, and `WM_NCLBUTTONDOWN`/`HTCAPTION` drag hook so the native
+    OS window frame handles move, resize, minimize, maximize, and close.
+  - Changed default `hwdec` from `auto-safe` to `no` (also migrated in
+    untouched ImPlay-generated `mpv.conf` files).
+  - Kept Slint's own controls active by default (`osc-controls-active: false`
+    and `osc=no`).
+  - Enabled `MPV_RENDER_PARAM_ADVANCED_CONTROL = 1` in the Zig render core,
+    matched CedarApple's GL reset + `glClear` + unbind FBO after render
+    (without `glGet*`/`glIsEnabled` queries per frame), and added a 16 ms
+    `wantRender()`/`waitEvent()` fallback timer matching CedarApple.
+  - Wrapped the top bar's controls inside its hover `TouchArea` instead of
+    using a sibling overlay.
+- Removed the `32px` `drop-shadow-blur` on `MenuSurface` and moved `clip: true`
+  to an inner container.
+- Updated `{fmt}` `11.2.0` -> `12.2.1` (with `FMT_MODULE=OFF` for `clang-cl`)
+  and `nlohmann/json` `v3.11.3` -> `v3.12.0`. Kept Slint at `v1.17.1` to match
+  CedarApple; left the ImGui frontend dependencies unchanged.
+
 ## Unreleased: direct Slint video rendering
 
 - Update the ImGui frontend to Dear ImGui 1.93.0 docking, including matching

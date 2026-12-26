@@ -34,11 +34,11 @@ include(FetchContent)
 
 FetchContent_Declare(
   fmt
-  URL https://github.com/fmtlib/fmt/archive/refs/tags/11.2.0.zip
+  URL https://github.com/fmtlib/fmt/archive/refs/tags/12.2.1.zip
 )
 FetchContent_Declare(
   json
-  URL https://github.com/nlohmann/json/archive/refs/tags/v3.11.3.zip
+  URL https://github.com/nlohmann/json/archive/refs/tags/v3.12.0.zip
 )
 FetchContent_Declare(
   Slint
@@ -46,6 +46,7 @@ FetchContent_Declare(
   GIT_TAG v1.17.1
   SOURCE_SUBDIR api/cpp
 )
+set(FMT_MODULE OFF CACHE BOOL "" FORCE)
 set(SLINT_FEATURE_RENDERER_FEMTOVG ON CACHE BOOL "" FORCE)
 # The C++ bindings exclude unstable WGPU image variants. Keep the Rust runtime
 # on the same OpenGL-only layout instead of inheriting an older WGPU cache value.

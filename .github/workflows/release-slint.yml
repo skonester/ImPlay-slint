@@ -39,7 +39,7 @@ jobs:
           arch: x64
 
       - name: Set up Rust (needed to build Slint)
-        uses: dtolnay/rust-toolchain@1.94.0
+        uses: dtolnay/rust-toolchain@1.101.0
 
       # Builds the mpv core in source/zig (build.zig is invoked by CMake)
       - name: Set up Zig

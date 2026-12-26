@@ -326,6 +326,7 @@ export fn implay_mpv_render(core: *Core, w: c_int, h: c_int, fbo: c_int, flip: b
     var target: c.mpv_opengl_fbo = .{ .fbo = fbo, .w = w, .h = h, .internal_format = 0x8058 }; // GL_RGBA8
     var params = [_]c.mpv_render_param{
         .{ .type = c.MPV_RENDER_PARAM_OPENGL_FBO, .data = &target },
+        .{ .type = c.MPV_RENDER_PARAM_ADVANCED_CONTROL, .data = @ptrCast(@constCast(&@as(c_int, 1))) },
         .{ .type = c.MPV_RENDER_PARAM_FLIP_Y, .data = &flip_y },
         .{ .type = c.MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, .data = &block_for_target },
         .{ .type = c.MPV_RENDER_PARAM_INVALID, .data = null },

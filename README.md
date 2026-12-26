@@ -21,6 +21,28 @@ ImPlay-Slint is a simple desktop player for video, music, streams, and discs.
 It is based on [ImPlay](https://github.com/tsl0922/ImPlay) and uses
 [mpv](https://mpv.io/) to play media.
 
+## Latest updates
+
+### 1.6.5 (upcoming)
+
+- Aligned Slint + libmpv rendering and windowing with CedarApple:
+  - Uses the native OS window frame (removed `no-frame`, Win32 `GWLP_WNDPROC`
+    subclassing, custom `WM_NCHITTEST`, and `WM_NCLBUTTONDOWN`/`HTCAPTION` drag
+    hooks).
+  - Defaults to software decoding (`hwdec=no`) for clean, freeze-free OpenGL
+    FBO rendering; GPU decoding remains available via toggle.
+  - Keeps Slint controls active by default (`osc=no` for mpv's Lua OSC).
+  - Uses CedarApple's `MPV_RENDER_PARAM_ADVANCED_CONTROL = 1`, per-frame
+    `glClear` + unbind FBO after render, and 16 ms `wantRender()` timer
+    fallback.
+  - Removed the `32px` `drop-shadow-blur` on `MenuSurface` and separated
+    rounded-corner clipping onto an inner container.
+- Updated `{fmt}` (`11.2.0` -> `12.2.1`, with `FMT_MODULE=OFF` for `clang-cl`)
+  and `nlohmann/json` (`v3.11.3` -> `v3.12.0`). Slint stays on `v1.17.1`
+  (matching CedarApple); ImGui frontend dependencies were left unchanged.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+
 ## Download
 
 Download the latest version from the
@@ -92,6 +114,35 @@ when building with MSVC.
 
 The full build map, frontend differences, rendering details, and contributor
 guidance are in [architecture.md](architecture.md).
+
+### Why Slint + libmpv uses this approach
+
+Future maintainers modifying the Slint frontend should preserve the following
+choices (aligned with [CedarApple](https://github.com/skonester/CedarApple)):
+
+- **Native window frame (no `no-frame` or `GWLP_WNDPROC` subclassing).**
+  Handling `WM_NCHITTEST` and sending `WM_NCLBUTTONDOWN`/`HTCAPTION` from a
+  frameless Slint/winit window on Windows causes input capture conflicts and
+  unresponsive/frozen UI states. Let Windows own move, resize, minimize,
+  maximize, and close; set `icon:` on `AppWindow` so the native title bar and
+  taskbar display the ImPlay icon.
+- **Software decoding (`hwdec=no`) by default.** Under libmpv's OpenGL FBO
+  render API, `hwdec=auto-safe` can stall or freeze during playback/menu
+  interaction. Software decoding guarantees clean, responsive frames by
+  default; hardware decoding remains opt-in.
+- **Simple GL state reset + `ADVANCED_CONTROL` + unbind FBO.** In
+  `BeforeRendering`, reset GL state, clear the FBO, render with
+  `MPV_RENDER_PARAM_ADVANCED_CONTROL = 1`, and bind framebuffer `0` afterwards.
+  Do not add per-frame `glGet*`/`glIsEnabled` state save/restore queries.
+- **16 ms `wantRender()` / `waitEvent()` fallback timer.** In addition to
+  mpv's `render_update` callback posting to the event loop and checking
+  `wantRender()`, a repeating 16 ms `slint::Timer` drains events and checks
+  `wantRender()` so frames never stall behind a stuck wake flag.
+- **Slint owns the controls (`osc=no`).** Enabling mpv's Lua OSC by default
+  hides the Slint bottom bar and leaves the window with no interactive startup
+  controls. Keep Slint's own top/bottom bars active by default, wrap bar
+  controls inside their hover `TouchArea`, and avoid heavy
+  `drop-shadow-blur` combined with `clip: true` on `MenuSurface`.
 
 ## Credits and license
 

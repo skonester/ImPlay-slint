@@ -11,24 +11,6 @@
 namespace ImPlay {
 namespace {
 
-// Preserve the window's render target around mpv's offscreen draw. The remaining
-// state is reset to GL defaults for mpv; FemtoVG binds its own state afterwards.
-class SavedTarget {
- public:
-  SavedTarget() {
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
-    glGetIntegerv(GL_VIEWPORT, viewport);
-  }
-  ~SavedTarget() {
-    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(framebuffer));
-    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-  }
-
- private:
-  GLint framebuffer = 0;
-  GLint viewport[4]{};
-};
-
 void prepareTarget(GLuint framebuffer, int width, int height) {
   glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
   glViewport(0, 0, width, height);
@@ -67,22 +49,17 @@ void VideoRenderer::notifyUpdate() {
 
 bool VideoRenderer::beforeRendering(int width, int height) {
   if (!started || width < 1 || height < 1) return false;
-  const bool pending = mpv.wantRender();
-  if (!pending && width == displayWidth && height == displayHeight) return false;
-
-  SavedTarget saved;
   // Image uploads by the UI can leave a pixel unpack buffer bound. Reset it
   // before allocating as well as before rendering into the shared context.
   prepareTarget(0, width, height);
-  const bool resized = allocateDisplay(width, height);
+  allocateDisplay(width, height);
   prepareTarget(displayFramebuffer, width, height);
-  if (resized) {
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
-  }
+  glClearColor(0, 0, 0, 1);
+  glClear(GL_COLOR_BUFFER_BIT);
   // The texture uses Slint's top-left origin, so it must not be flipped.
-  if (const int result = mpv.render(width, height, static_cast<int>(displayFramebuffer), false, false); result < 0)
-    throw std::runtime_error(Mpv::errorString(result));
+  const int result = mpv.render(width, height, static_cast<int>(displayFramebuffer), false, false);
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  if (result < 0) throw std::runtime_error(Mpv::errorString(result));
   return true;
 }
 

@@ -14,8 +14,8 @@ import { SettingsPanel } from "settings-panel.slint";
 export { ChapterRow, TrackRow, ChoiceRow, PlaylistRow, InfoRow }
 
 export component AppWindow inherits Window {
-    title: "ImPlay";
-    no-frame: true;
+    title: root.media-title == "" ? "ImPlay" : root.media-title + " — ImPlay";
+    icon: @image-url("../resources/icon.png");
     background: black;
     default-font-family: Theme.font;
     preferred-width: 896px;
@@ -341,66 +341,45 @@ export component AppWindow inherits Window {
 
         if !root.has-file: VerticalLayout {
             alignment: center;
-            spacing: 6px;
-            HorizontalLayout { alignment: center; AppIcon { data: Ic.play-circle; size: 72px; color: #ffffff44; } }
-            HorizontalLayout { alignment: center; Text { text: "ImPlay"; color: #ffffff66; font-size: 14px; } }
+            spacing: 8px;
+            HorizontalLayout { alignment: center; Image { source: @image-url("../resources/icon.png"); width: 72px; height: 72px; image-fit: contain; opacity: 0.9; } }
+            HorizontalLayout { alignment: center; Text { text: "ImPlay"; color: #ffffffcc; font-size: 16px; font-weight: 600; } }
             HorizontalLayout {
                 alignment: center; spacing: 6px;
-                Text { text: @tr("Drop a file here or press"); color: #ffffff40; font-size: 12px; vertical-alignment: center; }
+                Text { text: @tr("Drop a file here or press"); color: #ffffff59; font-size: 12px; vertical-alignment: center; }
                 Rectangle {
                     background: #ffffff1a; border-radius: 4px;
-                    chip := HorizontalLayout { padding-left: 6px; padding-right: 6px; padding-top: 2px; padding-bottom: 2px; Text { text: "Ctrl+O"; color: #ffffff73; font-size: 11px; } }
+                    chip := HorizontalLayout { padding-left: 6px; padding-right: 6px; padding-top: 2px; padding-bottom: 2px; Text { text: "Ctrl+O"; color: #ffffffaa; font-size: 11px; } }
                     width: chip.preferred-width; height: chip.preferred-height;
                 }
-                Text { text: @tr("to open"); color: #ffffff40; font-size: 12px; vertical-alignment: center; }
+                Text { text: @tr("to open"); color: #ffffff59; font-size: 12px; vertical-alignment: center; }
             }
         }
     }
 
-    // --- Title bar ---
+    // --- Top bar (matches CedarApple: native frame owns drag/min/max/close) ---
     if root.controls-visible && !root.fullscreen: Rectangle {
         y: 0;
-        height: 36px;
+        height: 44px;
         background: @linear-gradient(180deg, #000000b3 0%, #00000000 100%);
-        // Hover-only surface behind the controls keeps the bar visible without
-        // stealing pointer presses from the window buttons.
         TouchArea {
             changed has-hover => { root.top-hovered = self.has-hover; }
-        }
-        HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            spacing: 2px;
-            VerticalLayout {
-                alignment: center;
-                CtrlButton {
-                    width: 28px; height: 28px; icon: Ic.menu; icon-size: 16px; square-hover: true;
-                    clicked => { root.request-context-menu(8px, 40px); }
-                }
-            }
-            // Only this center surface starts a native move. The window controls
-            // are siblings, so clicking them cannot accidentally begin a drag.
-            title-drag := TouchArea {
-                horizontal-stretch: 1;
-                double-clicked => { root.win-maximize(); }
-                pointer-event(e) => {
-                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
-                        root.start-window-drag();
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    CtrlButton {
+                        width: 28px; height: 28px; icon: Ic.menu; icon-size: 16px; square-hover: true;
+                        clicked => { root.request-context-menu(8px, 40px); }
                     }
                 }
                 Text {
-                    text: root.media-title == "" ? "ImPlay" : root.media-title;
+                    horizontal-stretch: 1;
+                    text: root.media-title == "ImPlay" ? "" : root.media-title;
                     color: #ffffffcc; font-size: 12px; vertical-alignment: center;
                     overflow: elide;
-                }
-            }
-            VerticalLayout {
-                alignment: center;
-                HorizontalLayout {
-                    spacing: 2px;
-                    CtrlButton { width: 32px; height: 28px; icon: Ic.win-min; icon-size: 16px; square-hover: true; clicked => { root.win-minimize(); } }
-                    CtrlButton { width: 32px; height: 28px; icon: Ic.win-max; icon-size: 14px; square-hover: true; clicked => { root.win-maximize(); } }
-                    CtrlButton { width: 32px; height: 28px; icon: Ic.close-x; icon-size: 16px; square-hover: true; danger: true; clicked => { root.win-close(); } }
                 }
             }
         }

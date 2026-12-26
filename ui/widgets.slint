@@ -289,17 +289,27 @@ export component MenuSurface inherits Rectangle {
     border-radius: Theme.radius-md;
     border-width: 1px;
     border-color: Theme.menu-border;
-    drop-shadow-blur: 32px;
-    drop-shadow-offset-y: 10px;
+    // Keep shadows lightweight and avoid combining a large blur with clip: true
+    // on the same item, which forces an expensive FemtoVG offscreen pass on
+    // every video frame while a menu is open.
+    drop-shadow-blur: 0px;
+    drop-shadow-offset-y: 2px;
     drop-shadow-color: Theme.shadow;
-    clip: true;
     // Absorb clicks on the surface so a click on empty space inside a panel or
     // menu doesn't fall through to the video area behind (which dismisses it).
     // Content (in @children) renders on top, so its buttons still work.
     TouchArea {}
-    // Hairline of light along the top edge — clipped, so it follows the corners.
-    Rectangle { y: 0; width: 100%; height: 1px; background: Theme.menu-highlight; }
-    @children
+    // Inner clip container keeps rounded corners clipped without coupling clip
+    // and drop-shadow on the same element.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: root.border-radius;
+        clip: true;
+        // Hairline of light along the top edge — clipped, so it follows the corners.
+        Rectangle { y: 0; width: 100%; height: 1px; background: Theme.menu-highlight; }
+        @children
+    }
 }
 
 // A floating side panel anchored bottom-right above the controls, with a
