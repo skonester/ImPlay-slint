@@ -1,6 +1,6 @@
 {
   "name": "implay-slint",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "release": {
     "prerelease": true

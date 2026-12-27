@@ -193,7 +193,7 @@ The supported desktop target is Windows x64. A source build requires:
 - Rust, which is needed by Slint.
 
 The repository includes the libmpv development archive
-`mpv-dev-x86_64-20261111-git-bcde6b93cc.7z`. CMake verifies its SHA-256 and
+`mpv-dev-x86_64-20261210-git-afd386480c.7z`. CMake verifies its SHA-256 and
 unpacks it automatically. The first configure downloads Slint, `{fmt}`, and
 `nlohmann/json`, so configuration requires an internet connection.
 

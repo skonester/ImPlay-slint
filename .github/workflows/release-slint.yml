@@ -23,7 +23,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read version
         shell: pwsh
@@ -78,8 +78,8 @@ jobs:
           # Keep the console launcher and manual matched to the bundled libmpv dev archive.
           $extras = @(
             @{ File = "mpv.7z"
-               Url  = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-x86_64-20261111-git-bcde6b93cc.7z"
-               Hash = "f259b5fd4b5c395617c948a4fadcdf55bba1c5282fb7c13e88626b3f71072baf" }
+               Url  = "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-20261210-git-afd386480c.7z"
+               Hash = "f91b579ecbbf620c7dcd4de100e5a79589fb5ea224e9d2e95c78c792d5eea63a" }
           )
           New-Item -ItemType Directory -Force extras | Out-Null
           foreach ($e in $extras) {
@@ -194,7 +194,7 @@ jobs:
           "exe=dist/$name.exe" >> $env:GITHUB_OUTPUT
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.package.outputs.name }}
           path: |
@@ -202,7 +202,7 @@ jobs:
             ${{ steps.installer.outputs.exe }}
 
       - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}

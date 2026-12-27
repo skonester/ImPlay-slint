@@ -4,11 +4,11 @@ if (${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.24.0")
 endif()
 
 function(get_mpv_win_dev name)
-  # Bundled from https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261111
-  set(MPV_DEV_ARCHIVE "${PROJECT_SOURCE_DIR}/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z")
+  # Bundled from https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag/20261210
+  set(MPV_DEV_ARCHIVE "${PROJECT_SOURCE_DIR}/mpv-dev-x86_64-20261210-git-afd386480c.7z")
   ExternalProject_Add(${name}
     URL "${MPV_DEV_ARCHIVE}"
-    URL_HASH SHA256=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
+    URL_HASH SHA256=9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5
     DOWNLOAD_NO_PROGRESS ON
     UPDATE_COMMAND ""
     CONFIGURE_COMMAND ""

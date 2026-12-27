@@ -23,7 +23,7 @@ It is based on [ImPlay](https://github.com/tsl0922/ImPlay) and uses
 
 ## Latest updates
 
-### 1.7.0 (upcoming)
+### 1.7.1 (upcoming)
 
 - Aligned Slint + libmpv rendering and windowing with CedarApple:
   - Uses the native OS window frame (removed `no-frame`, Win32 `GWLP_WNDPROC`

@@ -145,6 +145,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ${LINK_LIBS})
 target_compile_definitions(${PROJECT_NAME} PRIVATE
   APP_VERSION="${PROJECT_VERSION}"
 )
+set_property(TARGET ${PROJECT_NAME} PROPERTY SLINT_EMBED_RESOURCES embed-files)
 slint_target_sources(${PROJECT_NAME} ui/app-window.slint)
 if(WIN32)
   # A rebuilt DLL can leave its import library unchanged, so the executable may
