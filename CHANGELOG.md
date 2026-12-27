@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.5 (upcoming)
+## 1.7.0 (upcoming)
 
 - Aligned Slint + libmpv rendering and windowing with CedarApple:
   - Removed `no-frame: true`, the Win32 `GWLP_WNDPROC` subclass, custom
