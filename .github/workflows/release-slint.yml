@@ -140,6 +140,7 @@ jobs:
           New-Item -ItemType Directory -Force $stage | Out-Null
 
           Copy-Item "$buildDir/ImPlay.exe" $stage
+          Copy-Item resources/win32/app.ico $stage
           # fmt.dll, slint_cpp.dll, libmpv-2.dll, ...
           Copy-Item "$buildDir/*.dll" $stage
           Copy-Item extras/mpv/mpv.com "$stage/ImPlay.com"
